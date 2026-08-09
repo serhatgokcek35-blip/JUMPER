@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jumps</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --green: #63d447;
+      --green-dark: #27742d;
+      --ink: #1d2625;
+      --paper: #f2f3ed;
+      --sky: #c9ceca;
+      --platform: #747c78;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background: var(--green);
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .screen {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+    }
+
+    .start-screen {
+      background:
+        linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px),
+        var(--green);
+      background-size: 28px 28px;
+    }
+
+    .start-content {
+      display: grid;
+      justify-items: center;
+      gap: 2rem;
+      transform: translateY(-3vh);
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(4rem, 13vw, 9rem);
+      line-height: .8;
+      letter-spacing: .02em;
+      color: #142019;
+      text-shadow: 5px 5px 0 rgba(255,255,255,.15);
+    }
+
+    .subtitle {
+      margin: 0;
+      font: 600 .85rem/1 "Courier New", monospace;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+      color: rgba(20,32,25,.72);
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+      font: 700 1rem "Courier New", monospace;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+
+    .play-button {
+      min-width: 190px;
+      padding: 1.1rem 1.7rem;
+      color: #f8fff5;
+      background: var(--green-dark);
+      box-shadow: 7px 7px 0 rgba(20,32,25,.18);
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+
+    .play-button:hover, .play-button:focus-visible {
+      background: #1d5f25;
+      transform: translate(2px, 2px);
+      box-shadow: 5px 5px 0 rgba(20,32,25,.18);
+      outline: none;
+    }
+
+    .game-screen {
+      position: relative;
+      background: var(--sky);
+    }
+
+    .game-screen[hidden], .start-screen[hidden] { display: none; }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+    }
+
+    .hud {
+      position: fixed;
+      top: 1.2rem;
+      left: 1.4rem;
+      right: 1.4rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font: 700 .78rem "Courier New", monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: #26322f;
+    }
+
+    .hint { opacity: .6; }
+
+    .restart-button {
+      pointer-events: auto;
+      padding: .55rem .7rem;
+      color: #26322f;
+      background: rgba(242,243,237,.62);
+      border: 2px solid rgba(38,50,47,.45);
+    }
+
+    .victory {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(201,206,202,.72);
+      color: #202c28;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .victory[hidden] { display: none; }
+
+    .victory h2 {
+      margin: 0;
+      font-size: clamp(2.4rem, 8vw, 5rem);
+      line-height: 1;
+    }
+
+    .victory p {
+      margin: .8rem 0 0;
+      font: 700 .8rem "Courier New", monospace;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .credit {
+      position: fixed;
+      bottom: .8rem;
+      left: 50%;
+      z-index: 2;
+      transform: translateX(-50%);
+      font: 700 .72rem "Courier New", monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: rgba(20,32,25,.7);
+    }
+
+    .game-screen .credit { color: rgba(38,50,47,.68); }
+
+    @media (max-width: 600px) {
+      .hud { top: .8rem; left: .8rem; right: .8rem; font-size: .65rem; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="startScreen" class="screen start-screen">
+    <div class="start-content">
+      <p class="subtitle">a tiny movement game</p>
+      <h1 class="title">JUMPS</h1>
+      <button id="playButton" class="play-button" type="button">Play</button>
+    </div>
+    <div class="credit">von serhat</div>
+  </main>
+
+  <main id="gameScreen" class="screen game-screen" hidden>
+    <canvas id="gameCanvas" aria-label="Jumps game"></canvas>
+    <div class="hud">
+      <span>← → / A D &nbsp; move &nbsp; · &nbsp; Space jump</span>
+      <span id="jewelCounter" class="hint">Juwelen 0 / 4</span>
+      <button id="restartButton" class="restart-button" type="button">Restart</button>
+    </div>
+    <div id="victory" class="victory" hidden>
+      <div>
+        <h2>Du hast gewonnen</h2>
+        <p>Die Krone gehoert dir</p>
+      </div>
+    </div>
+    <div class="credit">von serhat</div>
+  </main>
+
+  <script>
+    const startScreen = document.querySelector('#startScreen');
+    const gameScreen = document.querySelector('#gameScreen');
+    const canvas = document.querySelector('#gameCanvas');
+    const context = canvas.getContext('2d');
+    const keys = new Set();
+    const player = { x: 0, y: 0, width: 44, height: 68, velocityX: 0, velocityY: 0, grounded: false, jumpsUsed: 0 };
+    let platforms = [];
+    let particles = [];
+    let jewels = [];
+    let collectedJewels = 0;
+    let cameraY = 0;
+    let goalPlatform = null;
+    let won = false;
+    let lastTime = 0;
+    let animationFrame;
+
+    function resizeCanvas() {
+      const scale = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * scale;
+      canvas.height = window.innerHeight * scale;
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.imageSmoothingEnabled = false;
+      createLevel();
+    }
+
+    function createLevel() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const platformWidth = Math.min(210, width * .34);
+      platforms = [
+        { x: 0, y: height - 54, width, height: 54 }
+      ];
+      for (let index = 0; index < 200; index += 1) {
+        platforms.push({
+          x: width * (.08 + ((index * 37) % 52) / 100),
+          y: height - 170 - index * 115,
+          width: platformWidth,
+          height: 20
+        });
+      }
+      goalPlatform = platforms[platforms.length - 1];
+      jewels = [50, 100, 150, 200].map((floorNumber) => ({
+        platform: platforms[floorNumber],
+        collected: false
+      }));
+      if (!player.grounded && player.y === 0) resetPlayer();
+    }
+
+    function resetPlayer() {
+      const floor = platforms[0];
+      player.x = Math.max(30, window.innerWidth * .08);
+      player.y = floor.y - player.height;
+      player.velocityX = 0;
+      player.velocityY = 0;
+      player.grounded = true;
+      player.jumpsUsed = 0;
+      particles = [];
+      collectedJewels = 0;
+      updateJewelCounter();
+      cameraY = 0;
+      won = false;
+      document.querySelector('#victory').hidden = true;
+    }
+
+    function startGame() {
+      startScreen.hidden = true;
+      gameScreen.hidden = false;
+      resizeCanvas();
+      resetPlayer();
+      cancelAnimationFrame(animationFrame);
+      lastTime = performance.now();
+      animationFrame = requestAnimationFrame(loop);
+    }
+
+    function update(delta) {
+      const direction = (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0);
+      player.velocityX += direction * 1450 * delta;
+      player.velocityX *= Math.pow(.0015, delta);
+      player.velocityX = Math.max(-1100, Math.min(1100, player.velocityX));
+      player.velocityY += 1300 * delta;
+
+      const previousBottom = player.y + player.height;
+      player.x += player.velocityX * delta;
+      player.y += player.velocityY * delta;
+      player.x = Math.max(0, Math.min(window.innerWidth - player.width, player.x));
+      player.grounded = false;
+
+      for (const platform of platforms) {
+        const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
+        const crossesTop = previousBottom <= platform.y && player.y + player.height >= platform.y;
+        if (player.velocityY >= 0 && overlapsX && crossesTop) {
+          player.y = platform.y - player.height;
+          player.velocityY = 0;
+          player.grounded = true;
+          player.jumpsUsed = 0;
+          if (platform === goalPlatform) {
+            won = true;
+            document.querySelector('#victory').hidden = false;
+          }
+        }
+      }
+
+      for (const jewel of jewels) {
+        if (!jewel.collected && player.x + player.width > jewel.platform.x + jewel.platform.width / 2 - 12 && player.x < jewel.platform.x + jewel.platform.width / 2 + 12 && player.y + player.height > jewel.platform.y - 34 && player.y < jewel.platform.y + 12) {
+          jewel.collected = true;
+          collectedJewels += 1;
+          addDust(8);
+          updateJewelCounter();
+        }
+      }
+
+      if (player.y > window.innerHeight + 80) resetPlayer();
+      const centeredCamera = window.innerHeight / 2 - player.height / 2 - player.y;
+      cameraY = Math.max(0, centeredCamera);
+      updateParticles(delta);
+    }
+
+    function addDust(amount) {
+      for (let index = 0; index < amount; index += 1) {
+        particles.push({
+          x: player.x + player.width / 2,
+          y: player.y + player.height,
+          velocityX: (Math.random() - .5) * 100,
+          velocityY: -Math.random() * 70,
+          life: .35 + Math.random() * .2,
+          size: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    function updateParticles(delta) {
+      particles = particles.filter((particle) => {
+        particle.life -= delta;
+        particle.x += particle.velocityX * delta;
+        particle.y += particle.velocityY * delta;
+        particle.velocityY += 180 * delta;
+        return particle.life > 0;
+      });
+    }
+
+    function draw() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      context.clearRect(0, 0, width, height);
+      context.fillStyle = '#c9ceca';
+      context.fillRect(0, 0, width, height);
+
+      context.fillStyle = 'rgba(255,255,255,.18)';
+      context.fillRect(0, height * .18, width, 2);
+      context.fillRect(0, height * .52, width, 1);
+
+      context.save();
+      context.translate(0, cameraY);
+      platforms.forEach((platform, index) => {
+        context.fillStyle = '#747c78';
+        context.fillRect(platform.x, platform.y, platform.width, platform.height);
+        context.fillStyle = '#aab1ac';
+        context.fillRect(platform.x, platform.y, platform.width, 4);
+      });
+
+      for (const jewel of jewels) {
+        if (!jewel.collected) drawJewel(jewel.platform);
+      }
+
+      for (const particle of particles) {
+        context.globalAlpha = Math.max(0, particle.life / .55);
+        context.fillStyle = '#8c9691';
+        context.fillRect(particle.x, particle.y, particle.size, particle.size);
+      }
+      context.globalAlpha = 1;
+
+      const crown = goalPlatform;
+      if (crown) {
+        const crownX = crown.x + crown.width / 2 - 18;
+        const crownY = crown.y - 35;
+        context.fillStyle = '#b98725';
+        context.fillRect(crownX - 3, crownY + 11, 42, 14);
+        context.fillStyle = '#f2c94c';
+        context.fillRect(crownX, crownY + 9, 36, 13);
+        context.fillRect(crownX + 3, crownY + 4, 6, 11);
+        context.fillRect(crownX + 15, crownY - 3, 6, 18);
+        context.fillRect(crownX + 27, crownY + 4, 6, 11);
+        context.fillStyle = '#fff0a3';
+        context.fillRect(crownX + 4, crownY + 10, 5, 3);
+        context.fillRect(crownX + 16, crownY - 1, 4, 5);
+        context.fillStyle = '#55a9b2';
+        context.fillRect(crownX + 5, crownY + 17, 5, 5);
+        context.fillStyle = '#d65b52';
+        context.fillRect(crownX + 16, crownY + 17, 5, 5);
+        context.fillStyle = '#6c83c4';
+        context.fillRect(crownX + 27, crownY + 17, 5, 5);
+      }
+
+      const characterX = Math.round(player.x);
+      const characterY = Math.round(player.y);
+      const walking = player.grounded && Math.abs(player.velocityX) > 15;
+      const jumping = !player.grounded;
+      const animationTime = performance.now() / 55;
+      const step = walking ? Math.sin(animationTime) * 7 : 0;
+      const armSwing = walking ? Math.sin(animationTime) * 10 : (jumping ? -7 : 0);
+
+      context.fillStyle = 'rgba(32,44,40,.18)';
+      context.fillRect(characterX - 3, Math.round(player.y + player.height + 4), 48, 5);
+      const facingLeft = player.velocityX < -15;
+      const characterScale = .82;
+      context.save();
+      context.translate(characterX + player.width / 2, characterY + player.height / 2);
+      context.scale((facingLeft ? -1 : 1) * characterScale, characterScale);
+
+      context.fillStyle = '#20252a';
+      context.fillRect(-14, 17, 28, 29);
+      context.fillRect(-17, 12, 34, 10);
+      context.fillRect(-13, 43, 10, 18 + Math.round(step));
+      context.fillRect(3, 43, 10, 18 - Math.round(step));
+      context.fillRect(-18, 57 + Math.round(step), 17, 5);
+      context.fillRect(2, 57 - Math.round(step), 17, 5);
+      context.fillStyle = '#c94a3f';
+      context.fillRect(-11, 18, 22, 25);
+      context.fillStyle = '#f0c29c';
+      context.fillRect(-5, 6, 10, 14);
+      context.fillStyle = '#f0c29c';
+      context.fillRect(-10, -17, 20, 25);
+      context.fillStyle = '#20252a';
+      context.fillRect(-12, -21, 24, 7);
+      context.fillRect(-14, -16, 5, 10);
+      context.fillRect(-8, -20, 14, 4);
+      context.fillRect(-5, -9, 3, 3);
+      context.fillRect(4, -9, 3, 3);
+      context.fillStyle = '#a43c35';
+      context.fillRect(-4, 3, 9, 2);
+
+      context.fillStyle = '#20252a';
+      context.fillRect(-20, 10 + armSwing, 6, 18);
+      context.fillRect(14, 10 - armSwing, 6, 18);
+      context.fillStyle = '#f0c29c';
+      context.fillRect(-21, 25 + armSwing, 8, 6);
+      context.fillRect(13, 25 - armSwing, 8, 6);
+
+      context.fillStyle = '#f7e8d0';
+      context.font = 'bold 15px Arial';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('S', 0, 30);
+      context.restore();
+      context.restore();
+    }
+
+    function drawJewel(platform) {
+      const jewelX = platform.x + platform.width / 2;
+      const jewelY = platform.y - 22;
+      context.fillStyle = '#4b8184';
+      context.beginPath();
+      context.moveTo(jewelX, jewelY - 10);
+      context.lineTo(jewelX + 9, jewelY - 2);
+      context.lineTo(jewelX, jewelY + 10);
+      context.lineTo(jewelX - 9, jewelY - 2);
+      context.closePath();
+      context.fill();
+      context.fillStyle = '#a6d6d0';
+      context.fillRect(jewelX - 2, jewelY - 6, 4, 7);
+    }
+
+    function updateJewelCounter() {
+      document.querySelector('#jewelCounter').textContent = `Juwelen ${collectedJewels} / 4`;
+    }
+
+    function loop(time) {
+      const delta = Math.min((time - lastTime) / 1000, .033);
+      lastTime = time;
+      update(delta);
+      draw();
+      animationFrame = requestAnimationFrame(loop);
+    }
+
+    function jump() {
+      if (player.jumpsUsed < 2) {
+        player.velocityY = player.jumpsUsed === 0 ? -620 : -570;
+        player.jumpsUsed += 1;
+        player.grounded = false;
+        addDust(5);
+      }
+    }
+
+    document.querySelector('#playButton').addEventListener('click', startGame);
+    document.querySelector('#restartButton').addEventListener('click', resetPlayer);
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('keydown', (event) => {
+      if (['ArrowLeft', 'ArrowRight', 'a', 'd', ' '].includes(event.key)) event.preventDefault();
+      keys.add(event.key);
+      if (!event.repeat && (event.key === ' ' || event.key === 'ArrowUp' || event.key === 'w')) jump();
+    });
+    window.addEventListener('keyup', (event) => keys.delete(event.key));
+    window.addEventListener('blur', () => keys.clear());
+  </script>
+</body>
+</html>
